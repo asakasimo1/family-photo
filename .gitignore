@@ -1,0 +1,11 @@
+src/credentials.json
+src/token.json
+src/app.db
+src/uploads/
+__pycache__/
+*.pyc
+.env
+server.log
+.DS_Store
+venv/
+.venv/

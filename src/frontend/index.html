@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>가족 앨범</title>
+<style>
+  :root {
+    --bg:      #0f172a;
+    --surface: #1e293b;
+    --border:  #334155;
+    --primary: #3b82f6;
+    --green:   #22c55e;
+    --yellow:  #f59e0b;
+    --red:     #ef4444;
+    --text:    #f1f5f9;
+    --muted:   #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100dvh;
+  }
+
+  /* ── PIN 화면 ── */
+  #pin-screen {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: 100dvh; padding: 24px; gap: 20px;
+  }
+  #pin-screen h1 { font-size: 28px; }
+  #pin-screen p  { color: var(--muted); font-size: 14px; }
+  #pin-input {
+    width: 100%; max-width: 280px; padding: 14px;
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 12px; color: var(--text); font-size: 22px;
+    text-align: center; letter-spacing: 8px;
+  }
+  #pin-error { color: var(--red); font-size: 13px; min-height: 18px; }
+
+  /* ── 메인 레이아웃 ── */
+  #app { display: none; flex-direction: column; min-height: 100dvh; }
+  header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 14px 20px; display: flex; align-items: center; gap: 12px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { font-size: 18px; flex: 1; }
+  .badge {
+    background: var(--red); color: #fff; font-size: 11px; font-weight: 700;
+    border-radius: 99px; padding: 2px 7px; display: none;
+  }
+
+  /* ── 탭 ── */
+  nav {
+    display: flex; background: var(--surface);
+    border-bottom: 1px solid var(--border); position: sticky; top: 57px; z-index: 99;
+  }
+  nav button {
+    flex: 1; padding: 12px 0; background: none; border: none;
+    color: var(--muted); font-size: 13px; cursor: pointer;
+    border-bottom: 2px solid transparent; transition: all .15s;
+  }
+  nav button.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+  /* ── 공통 ── */
+  .tab { display: none; padding: 20px 16px; }
+  .tab.active { display: block; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px; margin-bottom: 14px;
+  }
+  .card h3 { font-size: 15px; margin-bottom: 12px; color: var(--muted); font-weight: 500; }
+
+  /* ── 버튼 ── */
+  .btn {
+    width: 100%; padding: 14px; border: none; border-radius: 12px;
+    font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .15s;
+  }
+  .btn:active { opacity: .7; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-green   { background: var(--green);   color: #fff; }
+  .btn-gray    { background: var(--border);  color: var(--text); }
+  .btn-red     { background: var(--red);     color: #fff; }
+  .btn-sm {
+    padding: 8px 14px; font-size: 13px; border-radius: 8px;
+    border: none; cursor: pointer; font-weight: 600;
+  }
+
+  /* ── 입력 ── */
+  input, select {
+    width: 100%; padding: 12px 14px; background: var(--bg);
+    border: 1.5px solid var(--border); border-radius: 10px;
+    color: var(--text); font-size: 14px; margin-top: 6px;
+  }
+  label { font-size: 12px; color: var(--muted); display: block; }
+
+  /* ── 업로드 탭 ── */
+  #drop-zone {
+    border: 2px dashed var(--border); border-radius: 14px;
+    padding: 40px 20px; text-align: center; cursor: pointer;
+    transition: border-color .2s; margin-bottom: 14px;
+  }
+  #drop-zone.drag-over { border-color: var(--primary); background: rgba(59,130,246,.08); }
+  #drop-zone .icon { font-size: 40px; margin-bottom: 10px; }
+  #drop-zone p    { color: var(--muted); font-size: 14px; }
+  #drop-zone small { color: var(--border); font-size: 12px; }
+  #file-input { display: none; }
+
+  /* ── 파일 목록 ── */
+  #file-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .file-item {
+    background: var(--bg); border-radius: 10px; padding: 10px 14px;
+    display: flex; align-items: center; gap: 10px; font-size: 13px;
+  }
+  .file-item .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-item .fsize { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot-wait    { background: var(--border); }
+  .dot-ok      { background: var(--green); }
+  .dot-skip    { background: var(--yellow); }
+  .dot-pending { background: var(--red); }
+  .dot-err     { background: var(--red); }
+
+  /* ── 진행률 ── */
+  #progress-wrap { display: none; margin-bottom: 14px; }
+  #progress-bar-bg {
+    background: var(--border); border-radius: 99px; height: 8px; overflow: hidden;
+  }
+  #progress-bar { height: 100%; background: var(--primary); width: 0; transition: width .3s; }
+  #progress-text { font-size: 13px; color: var(--muted); margin-top: 6px; text-align: center; }
+
+  /* ── 결과 요약 ── */
+  #result-summary {
+    display: none; background: var(--surface); border-radius: 12px;
+    padding: 16px; margin-bottom: 14px;
+  }
+  .result-row { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; }
+  .result-row span:first-child { color: var(--muted); }
+
+  /* ── 검토 탭 ── */
+  .pending-item {
+    background: var(--bg); border-radius: 12px; padding: 14px;
+    margin-bottom: 10px; display: flex; align-items: center; gap: 12px;
+  }
+  .pending-item .pname { flex: 1; font-size: 13px; }
+  .pending-item .preason { font-size: 11px; color: var(--yellow); }
+
+  /* ── 이력 탭 ── */
+  .history-item {
+    border-bottom: 1px solid var(--border); padding: 10px 0;
+    display: flex; align-items: center; gap: 10px; font-size: 13px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .h-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .h-album { font-size: 11px; color: var(--muted); }
+  .tag {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+  }
+  .tag-up   { background: #064e3b; color: #6ee7b7; }
+  .tag-skip { background: #451a03; color: #fcd34d; }
+
+  /* ── 통계 탭 ── */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-box {
+    background: var(--bg); border-radius: 12px; padding: 16px; text-align: center;
+  }
+  .stat-box .val { font-size: 28px; font-weight: 700; color: var(--primary); }
+  .stat-box .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<!-- PIN 인증 화면 -->
+<div id="pin-screen">
+  <div style="font-size:48px">📷</div>
+  <h1>가족 앨범</h1>
+  <p>PIN 번호를 입력하세요</p>
+  <input id="pin-input" type="password" inputmode="numeric" maxlength="8"
+    placeholder="••••" oninput="onPinInput(this.value)">
+  <div id="pin-error"></div>
+</div>
+
+<!-- 메인 앱 -->
+<div id="app">
+  <header>
+    <span style="font-size:22px">📷</span>
+    <h1>가족 앨범</h1>
+    <span id="pending-badge" class="badge">0</span>
+  </header>
+
+  <nav>
+    <button class="active" onclick="switchTab('upload', this)">📤 업로드</button>
+    <button onclick="switchTab('review', this)">🔍 검토</button>
+    <button onclick="switchTab('history', this)">📋 이력</button>
+    <button onclick="switchTab('stats', this)">📊 통계</button>
+  </nav>
+
+  <!-- 업로드 탭 -->
+  <div id="tab-upload" class="tab active">
+    <div class="card">
+      <h3>이벤트 (선택)</h3>
+      <label>기존 이벤트 선택</label>
+      <select id="event-select" onchange="onEventSelect()">
+        <option value="">-- 선택 안 함 (날짜별 자동 분류) --</option>
+      </select>
+      <label style="margin-top:10px">또는 새 이벤트 직접 입력</label>
+      <input id="event-input" type="text" placeholder="예: 2025_제주도여행">
+    </div>
+
+    <div class="card">
+      <h3>업로더 이름</h3>
+      <input id="uploader-name" type="text" placeholder="예: 엄마" value="가족">
+    </div>
+
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div class="icon">📁</div>
+      <p>사진·동영상 선택</p>
+      <small>JPG, PNG, HEIC, MP4, MOV 등</small>
+      <small style="display:block;margin-top:6px;color:#475569">
+        Mac: Cmd 누른 채 클릭 → 여러 장 선택<br>iPhone: 사진 선택 후 좌측 상단 "선택" 탭
+      </small>
+    </div>
+    <input id="file-input" type="file" accept="image/*,video/*" multiple
+      onchange="onFilesSelected(this.files)">
+
+    <div id="file-list"></div>
+
+    <div id="progress-wrap">
+      <div id="progress-bar-bg"><div id="progress-bar"></div></div>
+      <div id="progress-text">준비 중...</div>
+    </div>
+
+    <div id="result-summary">
+      <div class="result-row"><span>업로드 완료</span><span id="r-uploaded" style="color:var(--green)">0</span></div>
+      <div class="result-row"><span>중복 건너뜀</span><span id="r-skipped" style="color:var(--yellow)">0</span></div>
+      <div class="result-row"><span>검토 대기</span><span id="r-pending" style="color:var(--red)">0</span></div>
+    </div>
+
+    <button class="btn btn-primary" id="upload-btn" onclick="startUpload()" style="display:none">
+      업로드 시작
+    </button>
+    <button class="btn btn-gray" id="reset-btn" onclick="resetUpload()" style="display:none;margin-top:8px">
+      초기화
+    </button>
+  </div>
+
+  <!-- 검토 탭 -->
+  <div id="tab-review" class="tab">
+    <div class="card">
+      <h3>스크린샷·문서 검토 대기</h3>
+      <div id="pending-list">
+        <div style="color:var(--muted);text-align:center;padding:20px;font-size:14px">
+          검토 대기 항목이 없습니다 ✅
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-gray" onclick="loadPending()" style="margin-top:8px">새로고침</button>
+  </div>
+
+  <!-- 이력 탭 -->
+  <div id="tab-history" class="tab">
+    <div class="card">
+      <h3>업로드 이력</h3>
+      <div id="history-list">
+        <div style="color:var(--muted);text-align:center;padding:20px;font-size:14px">불러오는 중...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 통계 탭 -->
+  <div id="tab-stats" class="tab">
+    <div class="stat-grid">
+      <div class="stat-box"><div class="val" id="s-uploaded">-</div><div class="lbl">업로드 완료</div></div>
+      <div class="stat-box"><div class="val" id="s-skipped">-</div><div class="lbl">중복 건너뜀</div></div>
+      <div class="stat-box"><div class="val" id="s-pending">-</div><div class="lbl">검토 대기</div></div>
+      <div class="stat-box"><div class="val" id="s-total">-</div><div class="lbl">총 처리</div></div>
+    </div>
+    <button class="btn btn-gray" onclick="loadStats()" style="margin-top:14px">새로고침</button>
+  </div>
+</div>
+
+<script>
+const API = 'RAILWAY_BACKEND_URL';  // Railway 배포 후 URL로 교체 (예: https://family-photo-xxx.railway.app)
+let _files = [];
+let _pin   = '';
+
+// ── PIN ─────────────────────────────────────────────────
+async function onPinInput(val) {
+  if (val.length < 4) return;
+  try {
+    const fd = new FormData();
+    fd.append('pin', val);
+    const r = await fetch(`${API}/api/auth/verify`, { method: 'POST', body: fd });
+    if (r.ok) {
+      document.getElementById('pin-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'flex';
+      _pin = val;
+      loadEvents();
+      loadPending();
+      loadStats();
+    } else {
+      document.getElementById('pin-error').textContent = 'PIN이 올바르지 않습니다';
+      document.getElementById('pin-input').value = '';
+    }
+  } catch(e) {
+    document.getElementById('pin-error').textContent = '서버에 연결할 수 없습니다';
+  }
+}
+
+// ── 탭 ──────────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+
+  if (name === 'review')  loadPending();
+  if (name === 'history') loadHistory();
+  if (name === 'stats')   loadStats();
+}
+
+// ── 이벤트 로드 ─────────────────────────────────────────
+async function loadEvents() {
+  try {
+    const r    = await fetch(`${API}/api/events`);
+    const list = await r.json();
+    const sel  = document.getElementById('event-select');
+    const cur  = sel.value;
+    sel.innerHTML = '<option value="">-- 선택 안 함 (날짜별 자동 분류) --</option>';
+    list.forEach(ev => {
+      const opt = document.createElement('option');
+      opt.value = ev.name; opt.textContent = ev.name;
+      sel.appendChild(opt);
+    });
+    if (cur) sel.value = cur;
+  } catch(_) {}
+}
+
+function onEventSelect() {
+  const v = document.getElementById('event-select').value;
+  if (v) document.getElementById('event-input').value = '';
+}
+
+// ── 파일 선택 ────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  onFilesSelected(e.dataTransfer.files);
+});
+
+function onFilesSelected(fileList) {
+  _files = Array.from(fileList);
+  renderFileList();
+  document.getElementById('upload-btn').style.display = _files.length ? 'block' : 'none';
+  document.getElementById('result-summary').style.display = 'none';
+  document.getElementById('reset-btn').style.display = 'none';
+}
+
+function renderFileList() {
+  const el = document.getElementById('file-list');
+  if (!_files.length) { el.innerHTML = ''; return; }
+  el.innerHTML = _files.map((f, i) => `
+    <div class="file-item" id="fi-${i}">
+      <div class="status-dot dot-wait" id="dot-${i}"></div>
+      <div class="fname">${f.name}</div>
+      <div class="fsize">${fmtSize(f.size)}</div>
+    </div>`).join('');
+}
+
+function fmtSize(b) {
+  if (b < 1024)       return b + 'B';
+  if (b < 1024*1024)  return (b/1024).toFixed(1) + 'KB';
+  return (b/1024/1024).toFixed(1) + 'MB';
+}
+
+// ── 업로드 ──────────────────────────────────────────────
+async function startUpload() {
+  if (!_files.length) return;
+
+  const eventName  = (document.getElementById('event-input').value.trim()
+                   || document.getElementById('event-select').value || '');
+  const uploaderName = document.getElementById('uploader-name').value.trim() || '가족';
+
+  document.getElementById('upload-btn').style.display = 'none';
+  const progWrap = document.getElementById('progress-wrap');
+  progWrap.style.display = 'block';
+
+  let uploaded = 0, skipped = 0, pending = 0;
+
+  for (let i = 0; i < _files.length; i++) {
+    const f   = _files[i];
+    const pct = Math.round((i / _files.length) * 100);
+    setProgress(pct, `${i+1} / ${_files.length} — ${f.name}`);
+
+    try {
+      const fd = new FormData();
+      fd.append('file', f);
+      fd.append('event_name', eventName);
+      fd.append('uploaded_by', uploaderName);
+
+      const r    = await fetch(`${API}/api/upload`, { method: 'POST', body: fd });
+      const data = await r.json();
+
+      if (data.result === 'uploaded')            { uploaded++; setDot(i, 'ok'); }
+      else if (data.result === 'skipped')        { skipped++;  setDot(i, 'skip'); }
+      else if (data.result === 'pending_review') { pending++;  setDot(i, 'pending'); }
+      else {
+        setDot(i, 'err');
+        console.error(`[업로드 오류] ${f.name}:`, data);
+      }
+    } catch(e) {
+      setDot(i, 'err');
+      console.error(`[업로드 예외] ${f.name}:`, e);
+      alert(`업로드 오류 (${f.name}):\n${e.message || e}`);
+      break;
+    }
+  }
+
+  setProgress(100, '완료!');
+  showResult(uploaded, skipped, pending);
+  loadEvents();
+  loadPending();
+  loadStats();
+
+  document.getElementById('reset-btn').style.display = 'block';
+}
+
+function setProgress(pct, text) {
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-text').textContent = text;
+}
+
+function setDot(i, cls) {
+  const dot = document.getElementById(`dot-${i}`);
+  if (dot) { dot.className = `status-dot dot-${cls}`; }
+}
+
+function showResult(up, sk, pe) {
+  document.getElementById('r-uploaded').textContent = up;
+  document.getElementById('r-skipped').textContent  = sk;
+  document.getElementById('r-pending').textContent  = pe;
+  document.getElementById('result-summary').style.display = 'block';
+  if (pe > 0) {
+    document.getElementById('pending-badge').style.display = 'inline';
+    document.getElementById('pending-badge').textContent = pe;
+  }
+}
+
+function resetUpload() {
+  _files = [];
+  document.getElementById('file-list').innerHTML = '';
+  document.getElementById('file-input').value = '';
+  document.getElementById('progress-wrap').style.display = 'none';
+  document.getElementById('result-summary').style.display = 'none';
+  document.getElementById('upload-btn').style.display = 'none';
+  document.getElementById('reset-btn').style.display = 'none';
+}
+
+// ── 검토 ────────────────────────────────────────────────
+async function loadPending() {
+  try {
+    const r    = await fetch(`${API}/api/pending`);
+    const list = await r.json();
+    const el   = document.getElementById('pending-list');
+    const badge = document.getElementById('pending-badge');
+
+    if (!list.length) {
+      el.innerHTML = '<div style="color:var(--muted);text-align:center;padding:20px;font-size:14px">검토 대기 항목이 없습니다 ✅</div>';
+      badge.style.display = 'none';
+      return;
+    }
+
+    badge.style.display = 'inline';
+    badge.textContent = list.length;
+
+    el.innerHTML = list.map(item => `
+      <div class="pending-item" id="pi-${item.id}">
+        <div style="flex:1">
+          <div class="pname">${item.filename}</div>
+          <div class="preason">${item.detect_reason}</div>
+        </div>
+        <button class="btn-sm btn-green" onclick="resolvePending(${item.id},'keep')">보관</button>
+        <button class="btn-sm btn-red"   onclick="resolvePending(${item.id},'delete')" style="margin-left:6px">삭제</button>
+      </div>`).join('');
+  } catch(_) {}
+}
+
+async function resolvePending(id, action) {
+  const label = action === 'keep' ? '보관' : '삭제';
+  if (!confirm(`이 파일을 ${label}하시겠습니까?`)) return;
+  const fd = new FormData();
+  fd.append('action', action);
+  try {
+    await fetch(`${API}/api/pending/${id}/resolve`, { method: 'POST', body: fd });
+    document.getElementById(`pi-${id}`)?.remove();
+    loadPending();
+    loadStats();
+  } catch(e) { alert('처리 중 오류가 발생했습니다'); }
+}
+
+// ── 이력 ────────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const r    = await fetch(`${API}/api/history`);
+    const list = await r.json();
+    const el   = document.getElementById('history-list');
+    if (!list.length) {
+      el.innerHTML = '<div style="color:var(--muted);text-align:center;padding:20px;font-size:14px">이력이 없습니다</div>';
+      return;
+    }
+    el.innerHTML = list.map(h => `
+      <div class="history-item">
+        <span class="tag ${h.status==='uploaded'?'tag-up':'tag-skip'}">${h.status==='uploaded'?'업로드':'건너뜀'}</span>
+        <div style="flex:1;min-width:0">
+          <div class="h-name">${h.filename}</div>
+          <div class="h-album">${h.event_name || '미분류'} · ${h.uploaded_by || ''} · ${(h.uploaded_at||'').slice(0,16)}</div>
+        </div>
+      </div>`).join('');
+  } catch(_) {}
+}
+
+// ── 통계 ────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const r    = await fetch(`${API}/api/stats`);
+    const data = await r.json();
+    document.getElementById('s-uploaded').textContent = data.uploaded ?? 0;
+    document.getElementById('s-skipped').textContent  = data.skipped  ?? 0;
+    document.getElementById('s-pending').textContent  = data.pending_review ?? 0;
+    document.getElementById('s-total').textContent    = (data.uploaded??0) + (data.skipped??0);
+  } catch(_) {}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "outputDirectory": "src/frontend",
+  "builds": [
+    {
+      "src": "src/frontend/**",
+      "use": "@vercel/static"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "src/frontend/$1"
+    }
+  ]
+}
